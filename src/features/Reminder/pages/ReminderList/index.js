@@ -223,8 +223,7 @@ function ReminderList(props) {
       ReminderUserID: filters.ReminderUserID
         ? filters.ReminderUserID.value
         : '',
-      IsNoti: filters.IsNoti ? filters.IsNoti.value : '',
-      Pi: callback ? 1 : filters.Pi
+      IsNoti: filters.IsNoti ? filters.IsNoti.value : ''
     }
     telesalesApi
       .getMemberTeleNoti(newFilter)
@@ -350,7 +349,7 @@ function ReminderList(props) {
         sortable: false
       }
     ],
-    [pathname, filters] // eslint-disable-line react-hooks/exhaustive-deps
+    [pathname, filters, btnLoading] // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   const onSubmit = async values => {
@@ -374,11 +373,7 @@ function ReminderList(props) {
     try {
       await telesalesApi.addNotiMember(newNoti)
       await telesalesApi.addCareHistory(newHis)
-      if (filters.Pi > 1) {
-        setFilters(prevState => ({ ...prevState, Pi: 1 }))
-      } else {
-        getListReminder()
-      }
+      setFilters(prevState => ({ ...prevState }))
       window.top?.toastr &&
         window.top?.toastr.success('Cập nhập thành công.', '', {
           timeOut: 1500
@@ -386,6 +381,8 @@ function ReminderList(props) {
       document.body.click()
     } catch (error) {
       console.log(error)
+    } finally {
+      setBtnLoading(false)
     }
   }
 

@@ -1,4 +1,11 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import telesalesApi from 'src/api/telesales.api'
@@ -214,11 +221,13 @@ function TelesalesList(props) {
   const { pathname } = useLocation()
 
   useEffect(() => {
-    getListTelesales()
+    return getListTelesales()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters])
 
-  const getListTelesales = callback => {
+  const getListTelesales = () => {
+    const { pi, ps, refresh } = filters
+    let cancelled = false
     setLoading(true)
     let tele_user_id_new = ''
     if (filters.filter.emptyStaff) {
@@ -260,7 +269,6 @@ function TelesalesList(props) {
     }
 
     const newFilter = {
-      ...filters,
       filter: {
         ...filters.filter,
         tele_user_id: tele_user_id_new,
@@ -313,7 +321,8 @@ function TelesalesList(props) {
           : '',
         service_from_to
       },
-      pi: callback ? 1 : filters.pi
+      pi: refresh ? 1 : pi,
+      ps: refresh ? pi * ps : ps
     }
 
     delete newFilter.filter.OrderFrom
@@ -324,39 +333,38 @@ function TelesalesList(props) {
     telesalesApi
       .getListMemberTelesales(newFilter)
       .then(({ data }) => {
+        if (cancelled) return
         if (data.error) {
           setLoading(false)
           // Xử lí lỗi
         } else {
-          const { List, PCount, Total } = {
-            List: data?.data || [],
-            Pcount: data?.pCount || 0,
-            Total: data?.total || 0
-          }
-          if (filters.pi > 1) {
+          const List = data?.data || []
+          const Total = data?.total || 0
+          if (!refresh && pi > 1) {
             setListTelesales(prevState => [...prevState, ...List])
           } else {
             setListTelesales(List)
           }
-          setPageCount(PCount)
+          setPageCount(refresh ? Math.ceil(Total / ps) : data?.pCount || 0)
           setPageTotal(Total)
           setLoading(false)
-          callback && callback()
+          refresh?.callback?.()
         }
       })
-      .catch(error => console.log(error))
-  }
-
-  const onRefresh = callback => {
-    if (filters.pi > 1) {
-      setFilters(prevState => ({ ...prevState, pi: 1 }))
-      callback && callback()
-    } else {
-      getListTelesales(() => {
-        callback && callback()
+      .catch(error => {
+        if (cancelled) return
+        setLoading(false)
+        console.log(error)
       })
+
+    return () => {
+      cancelled = true
     }
   }
+
+  const onRefresh = useCallback(callback => {
+    setFilters(prevState => ({ ...prevState, refresh: { callback } }))
+  }, [])
 
   const columns = useMemo(
     () => {
@@ -429,7 +437,7 @@ function TelesalesList(props) {
               key={rowData.ID}
               rowData={rowData}
               onEditingChange={setIsEditing}
-              onSaved={() => setFilters(prevState => ({ ...prevState, pi: 1 }))}
+              onSaved={onRefresh}
             />
           ),
           width: 250,
@@ -445,9 +453,7 @@ function TelesalesList(props) {
                   key={rowData.ID}
                   memberId={rowData.ID}
                   onEditingChange={setIsEditing}
-                  onSaved={() =>
-                    setFilters(prevState => ({ ...prevState, pi: 1 }))
-                  }
+                  onSaved={onRefresh}
                 >
                   {({ open }) => (
                     <button
@@ -552,7 +558,7 @@ function TelesalesList(props) {
               key={rowData.ID}
               rowData={rowData}
               onEditingChange={setIsEditing}
-              onSaved={() => setFilters(prevState => ({ ...prevState, pi: 1 }))}
+              onSaved={onRefresh}
             />
           ),
           width: 353,
@@ -623,18 +629,22 @@ function TelesalesList(props) {
       return newColumns
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [width]
+    [width, onRefresh]
   )
 
   const handleEndReached = () => {
-    if (ListTelesales.length < PageTotal) {
-      setFilters(prevState => ({ ...prevState, pi: prevState.pi + 1 }))
+    if (!loading && ListTelesales.length < PageTotal) {
+      setFilters(prevState => ({
+        ...prevState,
+        pi: prevState.pi + 1,
+        refresh: null
+      }))
     }
   }
 
   const onFilter = values => {
     dispatch(setFiltersTeles(values))
-    setFilters(prevState => ({ ...prevState, ...values, pi: 1 }))
+    setFilters(prevState => ({ ...prevState, ...values, pi: 1, refresh: null }))
   }
 
   // const onOpenModal = () => {
@@ -657,7 +667,6 @@ function TelesalesList(props) {
           : ''
       }
       const newFilter = {
-        ...filters,
         filter: {
           ...filters.filter,
           tele_user_id: tele_user_id_new,
