@@ -322,7 +322,7 @@ function TelesalesList(props) {
         service_from_to
       },
       pi: refresh ? 1 : pi,
-      ps: refresh ? pi * ps : ps
+      ps
     }
 
     delete newFilter.filter.OrderFrom
@@ -332,29 +332,41 @@ function TelesalesList(props) {
 
     telesalesApi
       .getListMemberTelesales(newFilter)
-      .then(({ data }) => {
-        if (cancelled) return
-        if (data.error) {
-          setLoading(false)
-          // Xử lí lỗi
-        } else {
-          const List = data?.data || []
-          const Total = data?.total || 0
-          if (!refresh && pi > 1) {
-            setListTelesales(prevState => [...prevState, ...List])
-          } else {
-            setListTelesales(List)
-          }
-          setPageCount(refresh ? Math.ceil(Total / ps) : data?.pCount || 0)
-          setPageTotal(Total)
-          setLoading(false)
-          refresh?.callback?.()
+      .then(async ({ data }) => {
+        if (cancelled || data.error) return
+        const total = data?.total || 0
+        const pageCount = refresh ? Math.ceil(total / ps) : data?.pCount || 0
+        let list = data?.data || []
+
+        if (refresh && pi > 1) {
+          // API ordering can change when the page size changes.
+          const remainingPages = Math.max(0, Math.min(pi, pageCount) - 1)
+          const pages = await Promise.all(
+            Array.from({ length: remainingPages }, (_, index) =>
+              telesalesApi.getListMemberTelesales({
+                ...newFilter,
+                pi: index + 2
+              })
+            )
+          )
+          if (cancelled || pages.some(page => page.data.error)) return
+          list = list.concat(pages.flatMap(page => page.data.data || []))
         }
+
+        if (!refresh && pi > 1) {
+          setListTelesales(previous => [...previous, ...list])
+        } else {
+          setListTelesales(list)
+        }
+        setPageCount(pageCount)
+        setPageTotal(total)
+        refresh?.callback?.()
       })
       .catch(error => {
-        if (cancelled) return
-        setLoading(false)
-        console.log(error)
+        if (!cancelled) console.log(error)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
       })
 
     return () => {

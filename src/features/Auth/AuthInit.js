@@ -36,12 +36,12 @@ function AuthInit(props) {
               ParentID: 0
             },
             {
-              ID: 12746,
+              ID: 11340,
               Title: 'Cser Hà Nội',
               ParentID: 778
             }
           ],
-          CrStockID: 12746, //8975
+          CrStockID: 11340, //8975
           rightTree: {
             groups: [
               {
@@ -65,12 +65,12 @@ function AuthInit(props) {
           rightsSum: {
             tele: {
               hasRight: true,
-              stocks: [{ ID: 12746, Title: 'Cser Hà Nội' }],
+              stocks: [{ ID: 11340, Title: 'Cser Hà Nội' }],
               IsAllStock: true
             },
             teleAdv: {
               hasRight: true,
-              stocks: [{ ID: 12746, Title: 'Cser Hà Nội' }],
+              stocks: [{ ID: 11340, Title: 'Cser Hà Nội' }],
               IsAllStock: true
             }
           }
